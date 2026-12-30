@@ -2,4 +2,8 @@
 // "secret" ba "service_role" key KOKHONO ekhane deben na.
 export const SUPABASE_URL = 'https://epbobrmhagguxwmzehib.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_gqRLNMz_LFdwYquvutu8aw_kcBXScEy';
-export const SHOP_NAME = 'Satkhira Point and Solution';
+export const SHOP_NAME = 'Satkhira Point & Solution';
+export const SHOP_ADDRESS = 'Mouza: Chatar, United Tower, Shop No. 12, Swapnonir Residential Project, Gazipur City Corporation, Gazipur Sadar, Gazipur-1703';
+
+// Customer er patay "আর কী কাজ লাগবে". Je kaj koren na seta muche din, notun ta jog korun.
+export const SERVICES = ['ফটোকপি', 'কালার প্রিন্ট', 'ছবি প্রিন্ট', 'পাসপোর্ট ছবি', 'স্ক্যান', 'লেমিনেটিং', 'স্পাইরাল বাইন্ডিং', 'CV তৈরি', 'টাইপিং', 'ভিজিটিং কার্ড', 'আইডি কার্ড', 'স্টিকার'];

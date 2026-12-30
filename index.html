@@ -4,17 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>প্রিন্টের জন্য ফাইল পাঠান</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#0b1c35">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="brand"><div>
+  <img class="mark" src="logo.webp" alt="" width="68" height="68">
+  <img class="word" id="shop" src="wordmark.webp" alt="" width="720" height="136">
+</div></div>
 <main class="cust">
   <header>
-    <p id="shop" class="muted"></p>
     <h1>প্রিন্টের জন্য ফাইল পাঠান</h1>
   </header>
 
+  <nav class="modes" id="modes" aria-label="কী করবেন">
+    <button type="button" data-mode="send" aria-pressed="true">ফাইল পাঠান</button>
+    <button type="button" data-mode="designs" aria-pressed="false">ডিজাইন কালেকশন</button>
+  </nav>
+
+  <section id="designs" hidden>
+    <div class="browse">
+      <p>পছন্দের ডিজাইনে নিজের নাম আর ছবি বসান। আমরা প্রিন্ট করে রাখব।</p>
+      <div class="cats"></div>
+      <div class="grid"></div>
+    </div>
+    <div class="edit sheet" hidden>
+      <div><button type="button" class="dback">← সব ডিজাইন</button></div>
+      <h2></h2>
+      <canvas class="preview" role="img" aria-label="ডিজাইনের নমুনা"></canvas>
+      <div class="swatches themes" role="group" aria-label="রং"></div>
+      <label class="drop photoPick"><strong></strong><span class="muted"></span><input class="sr dfiles" type="file" accept="image/*"></label>
+      <label class="focusRow">ছবি উপরে-নিচে সরান <input type="range" class="focus" min="0" max="100" value="35"></label>
+      <div class="fields"></div>
+      <p class="error derr" role="alert" hidden></p>
+      <button type="button" class="main dadd">অর্ডারে যোগ করুন</button>
+    </div>
+  </section>
+
   <form id="form" class="sheet">
+    <p id="added" class="okmsg" role="status" hidden></p>
     <label class="drop" id="drop">
       <strong>ফাইল বাছুন</strong>
       <span class="muted">PDF, Word বা ছবি। একসাথে অনেকগুলো দেওয়া যায়।</span>
@@ -29,8 +59,9 @@
       <label>রং <select id="color"><option value="bw">সাদা-কালো</option><option value="color">রঙিন</option></select></label>
       <label>পাতা <select id="sides"><option value="single">এক পিঠ</option><option value="double">দুই পিঠ</option></select></label>
     </div>
+    <fieldset id="services"><legend>আর কী কাজ লাগবে</legend><div class="chips"></div></fieldset>
     <label>কিছু বলার থাকলে
-      <textarea id="note" rows="2" maxlength="500" placeholder="যেমন: ৮ কপি পাসপোর্ট ছবি লাগবে"></textarea>
+      <textarea id="note" rows="2" maxlength="300" placeholder="যেমন: ৮ কপি পাসপোর্ট ছবি লাগবে"></textarea>
     </label>
     <progress id="prog" max="100" value="0" hidden></progress>
     <p id="err" class="error" role="alert" hidden></p>
@@ -45,14 +76,17 @@
     <button id="again">আরও ফাইল পাঠান</button>
   </section>
   <p id="last" class="muted" style="margin-top:16px" hidden></p>
+  <footer class="muted"><b>দোকানের ঠিকানা</b><br><span id="address" lang="en"></span></footer>
 </main>
 <script type="module">
-import { SUPABASE_URL, SUPABASE_KEY, SHOP_NAME } from './config.js';
+import * as config from './config.js'; // purono config.js phone e joma thakleo pata jeno chole
+const { SUPABASE_URL, SUPABASE_KEY, SHOP_NAME, SHOP_ADDRESS = '', SERVICES = [] } = config;
+import { setupDesigns } from './designs.js';
 const $ = (id) => document.getElementById(id);
 const shop = { maxFileMB: 25, maxFiles: 20, accept: ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.webp'] };
 let files = [];
 
-$('shop').textContent = SHOP_NAME;
+$('shop').alt = SHOP_NAME; $('address').textContent = SHOP_ADDRESS; $('address').parentNode.hidden = !SHOP_ADDRESS; $('services').hidden = !SERVICES.length;
 $('files').accept = shop.accept.join(',');
 let last = null;
 try { last = localStorage.getItem('lastCode'); } catch {}
@@ -86,6 +120,25 @@ for (const t of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(t,
   $('drop').classList.toggle('over', t === 'dragover');
   if (t === 'drop') add([...e.dataTransfer.files]);
 });
+
+/* ---------- Seba ar design ---------- */
+const picked = new Set();
+for (const s of SERVICES) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = s; b.setAttribute('aria-pressed', false);
+  b.onclick = () => { const on = !picked.has(s); picked[on ? 'add' : 'delete'](s); b.setAttribute('aria-pressed', on); };
+  $('services').querySelector('.chips').append(b);
+}
+const designs = setupDesigns({ root: $('designs'), onAdd: (f) => {
+  add([f]); $('color').value = 'color'; mode('send');
+  $('added').textContent = 'ডিজাইন যোগ হয়েছে। এবার নাম লিখে নিচে "পাঠান" চাপুন।'; $('added').hidden = false;
+} });
+function mode(m) {
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === m);
+  $('designs').hidden = m !== 'designs'; $('form').hidden = m !== 'send'; $('done').hidden = true; $('added').hidden = true;
+  if (m === 'designs') designs.start();
+  scrollTo(0, 0);
+}
+for (const b of $('modes').children) b.onclick = () => mode(b.dataset.mode);
 
 const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
@@ -124,7 +177,7 @@ $('form').onsubmit = async (e) => {
   try {
     const list = [...files], total = list.reduce((s, f) => s + f.size, 0);
     const order = await rpc('create_order', { p_folder: $('folder').value, p_copies: +$('copies').value, p_color: $('color').value, p_sides: $('sides').value,
-      p_note: $('note').value, p_files: list.map((f) => ({ name: f.name, size: f.size })) });
+      p_note: [picked.size && `কাজ: ${[...picked].join(', ')}`, $('note').value.trim()].filter(Boolean).join('\n'), p_files: list.map((f) => ({ name: f.name, size: f.size })) });
     let sent = 0;
     for (const [i, f] of list.entries()) {
       for (let tries = 1; ; tries++) {
@@ -138,12 +191,12 @@ $('form').onsubmit = async (e) => {
     $('code').textContent = code;
     $('summary').textContent = `ফোল্ডার: ${folder}, ফাইল: ${list.length}টা`;
     try { localStorage.setItem('lastCode', `${code} (${folder})`); } catch {}
-    $('form').hidden = $('last').hidden = true;
+    $('form').hidden = $('last').hidden = $('modes').hidden = true;
     $('done').hidden = false;
     scrollTo(0, 0);
   } catch (err) { error(err.message); } finally { busy(false); }
 };
-$('again').onclick = () => { files = []; draw(); $('form').reset(); $('form').hidden = false; $('done').hidden = true; };
+$('again').onclick = () => { files = []; draw(); $('form').reset(); picked.clear(); for (const b of $('services').querySelectorAll('button')) b.setAttribute('aria-pressed', false); $('modes').hidden = false; mode('send'); };
 </script>
 </body>
 </html>

@@ -92,11 +92,11 @@ function fitCell(url, iw, ih, pw, ph, m) {
   const s = Math.min((pw - 2 * m) / iw, (ph - 2 * m) / ih);
   return { url, w: iw * s, h: ih * s, x: (pw - iw * s) / 2, y: (ph - ih * s) / 2 };
 }
-async function printImage(blob) {
+async function printImage(blob, exact) { // exact: design er maap (card, sticker) 100% thakte hobe
   freshUrls();
   const bmp = await createImageBitmap(blob);
   const [pw, ph] = bmp.width > bmp.height ? [297, 210] : [210, 297];
-  const cell = fitCell(blobUrl(blob), bmp.width, bmp.height, pw, ph, 5);
+  const cell = fitCell(blobUrl(blob), bmp.width, bmp.height, pw, ph, exact ? 0 : 5);
   bmp.close();
   await printPages(pw, ph, [[cell]]);
 }
@@ -224,7 +224,7 @@ function drawDetail() {
       p = el('button', { className: 'main', textContent: 'প্রিন্ট' });
       p.onclick = () => busy(p, 'খুলছে…', async () => {
         const b = await getBlob(f);
-        await (f.kind === 'image' ? printImage(b) : printPdf(b, (t) => { p.textContent = t; }));
+        await (f.kind === 'image' ? printImage(b, f.name.startsWith('Design-')) : printPdf(b, (t) => { p.textContent = t; }));
       });
     }
     if (f.kind === 'image') {

@@ -5,6 +5,10 @@ export const SUPABASE_KEY = 'sb_publishable_gqRLNMz_LFdwYquvutu8aw_kcBXScEy';
 export const SHOP_NAME = 'Satkhira Point & Solution';
 export const SHOP_ADDRESS = 'Mouza: Chatar, United Tower, Shop No. 12, Swapnonir Residential Project, Gazipur City Corporation, Gazipur Sadar, Gazipur-1703';
 
+// Bondho kora ongsho. Abar chalu korte false er jaygay true likhun.
+export const DESIGNS = false;  // customer er patay design collection
+export const PASSPORT = false; // panel e passport chobi
+
 // Customer er patay "আর কী কাজ লাগবে". Je kaj koren na seta muche din, notun ta jog korun.
-// Pore chalu hole jog korben: 'লেমিনেটিং', 'স্পাইরাল বাইন্ডিং'
-export const SERVICES = ['ফটোকপি', 'কালার প্রিন্ট', 'ছবি প্রিন্ট', '৪×৬ গ্লসি ছবি', 'পাসপোর্ট ছবি', 'স্ক্যান', 'টাইপিং', 'গ্রাফিক ডিজাইন', 'ভিজিটিং কার্ড', 'আইডি কার্ড', 'স্টিকার'];
+// Pore chalu hole jog korben: 'লেমিনেটিং', 'স্পাইরাল বাইন্ডিং', 'পাসপোর্ট ছবি'
+export const SERVICES = ['ফটোকপি', 'কালার প্রিন্ট', 'ছবি প্রিন্ট', '৪×৬ গ্লসি ছবি', 'স্ক্যান', 'টাইপিং', 'গ্রাফিক ডিজাইন', 'ভিজিটিং কার্ড', 'আইডি কার্ড', 'স্টিকার'];

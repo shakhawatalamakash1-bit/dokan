@@ -19,15 +19,15 @@
     <h1>প্রিন্টের জন্য ফাইল পাঠান</h1>
   </header>
 
-  <nav class="modes" id="modes" aria-label="কী করবেন">
+  <nav class="modes" id="modes" aria-label="কী করবেন" hidden>
     <button type="button" data-mode="send" aria-pressed="true">ফাইল পাঠান</button>
-    <button type="button" data-mode="designs" aria-pressed="false">ডিজাইন</button>
-    <button type="button" data-mode="free" aria-pressed="false">ফ্রি ছবি</button>
+    <button type="button" data-mode="designs" aria-pressed="false">ডিজাইন কালেকশন</button>
   </nav>
 
   <section id="designs" hidden>
     <div class="browse">
       <p>পছন্দের ডিজাইনে নিজের নাম আর ছবি বসান। আমরা প্রিন্ট করে রাখব।</p>
+      <div class="lang" role="group" aria-label="ডিজাইনের ভাষা"><span>ডিজাইনের ভাষা</span><button type="button" data-lang="en" lang="en" aria-pressed="true">English</button><button type="button" data-lang="bn" aria-pressed="false">বাংলা</button></div>
       <div class="cats"></div>
       <div class="grid"></div>
     </div>
@@ -37,7 +37,6 @@
       <canvas class="preview" role="img" aria-label="ডিজাইনের নমুনা"></canvas>
       <div class="swatches themes" role="group" aria-label="রং"></div>
       <label class="drop photoPick"><strong></strong><span class="muted"></span><input class="sr dfiles" type="file" accept="image/*"></label>
-      <button type="button" class="fromFree">অথবা ফ্রি ছবি থেকে নিন</button>
       <label class="focusRow">ছবি উপরে-নিচে সরান <input type="range" class="focus" min="0" max="100" value="35"></label>
       <fieldset class="sizeBox"><legend>কোন মাপে চান</legend><div class="chips sizes"></div>
         <div class="row customSize" hidden><label>চওড়া সেমি <input type="number" class="cw" min="1.5" max="21" step="0.1" value="10"></label><label>লম্বা সেমি <input type="number" class="ch" min="1.5" max="29.7" step="0.1" value="10"></label></div>
@@ -47,15 +46,6 @@
       <p class="error derr" role="alert" hidden></p>
       <button type="button" class="main dadd">অর্ডারে যোগ করুন</button>
     </div>
-  </section>
-
-  <section id="free" hidden>
-    <p>ছবিতে চাপ দিন, তারপর মাপ বেছে প্রিন্ট অর্ডার করুন।</p>
-    <div class="cats"></div>
-    <form class="gsearch"><input type="search" class="gq" placeholder="অন্য ছবি খুঁজুন, যেমন: ফুল" aria-label="ফ্রি ছবি খুঁজুন"><button>খুঁজুন</button></form>
-    <p class="gmsg" role="status" hidden></p>
-    <div class="photos"></div>
-    <p class="muted credit">ছবি: Wikimedia Commons, CC0 (বিনামূল্যে ব্যবহারযোগ্য)</p>
   </section>
 
   <form id="form" class="sheet">
@@ -76,7 +66,7 @@
     </div>
     <fieldset id="services"><legend>আর কী কাজ লাগবে</legend><div class="chips"></div></fieldset>
     <label>কিছু বলার থাকলে
-      <textarea id="note" rows="2" maxlength="300" placeholder="যেমন: ৮ কপি পাসপোর্ট ছবি লাগবে"></textarea>
+      <textarea id="note" rows="2" maxlength="300" placeholder="যেমন: কাল সকালে লাগবে"></textarea>
     </label>
     <progress id="prog" max="100" value="0" hidden></progress>
     <p id="err" class="error" role="alert" hidden></p>
@@ -96,7 +86,6 @@
 <script type="module">
 import * as config from './config.js'; // purono config.js phone e joma thakleo pata jeno chole
 const { SUPABASE_URL, SUPABASE_KEY, SHOP_NAME, SHOP_ADDRESS = '', SERVICES = [] } = config;
-import { setupDesigns } from './designs.js';
 const $ = (id) => document.getElementById(id);
 const shop = { maxFileMB: 25, maxFiles: 20, accept: ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.webp'] };
 let files = [];
@@ -143,14 +132,15 @@ for (const s of SERVICES) {
   b.onclick = () => { const on = !picked.has(s); picked[on ? 'add' : 'delete'](s); b.setAttribute('aria-pressed', on); };
   $('services').querySelector('.chips').append(b);
 }
-const designs = setupDesigns({ root: $('designs'), gallery: $('free'), onMode: (m, keep) => mode(m, keep), onAdd: (f) => {
+let designs = null;
+if (config.DESIGNS) import('./designs.js?v=3').then(({ setupDesigns }) => { $('modes').hidden = false; designs = setupDesigns({ root: $('designs'), onAdd: (f) => {
   add([f]); $('color').value = 'color'; mode('send');
   $('added').textContent = 'ডিজাইন যোগ হয়েছে। এবার নাম লিখে নিচে "পাঠান" চাপুন।'; $('added').hidden = false;
-} });
-function mode(m, keep) {
+} }); });
+function mode(m) {
   for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === m);
-  $('designs').hidden = m !== 'designs'; $('free').hidden = m !== 'free'; $('form').hidden = m !== 'send'; $('done').hidden = true; $('added').hidden = true;
-  if (m !== 'send') designs.start(m, keep);
+  $('designs').hidden = m !== 'designs'; $('form').hidden = m !== 'send'; $('done').hidden = true; $('added').hidden = true;
+  if (m !== 'send') designs.start();
   scrollTo(0, 0);
 }
 for (const b of $('modes').children) b.onclick = () => mode(b.dataset.mode);
@@ -211,7 +201,7 @@ $('form').onsubmit = async (e) => {
     scrollTo(0, 0);
   } catch (err) { error(err.message); } finally { busy(false); }
 };
-$('again').onclick = () => { files = []; draw(); $('form').reset(); picked.clear(); for (const b of $('services').querySelectorAll('button')) b.setAttribute('aria-pressed', false); $('modes').hidden = false; mode('send'); };
+$('again').onclick = () => { files = []; draw(); $('form').reset(); picked.clear(); for (const b of $('services').querySelectorAll('button')) b.setAttribute('aria-pressed', false); $('modes').hidden = !designs; mode('send'); };
 </script>
 </body>
 </html>

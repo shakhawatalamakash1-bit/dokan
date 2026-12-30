@@ -1,7 +1,7 @@
 // Design collection. Shob maap mm e. Notun design jog korte DESIGNS (ba trend.js) e ekta line barao.
-import { TREND } from './trend.js';
+import { TREND } from './trend.js?v=3';
+import { tr } from './english.js';
 import { SIZES, tile, clampCm } from './sizes.js';
-import { GALLERY, thumbUrl, searchPhotos } from './photos.js';
 const SANS = '"Noto Sans Bengali","Nirmala UI","Bangla Sangam MN","Segoe UI",system-ui,sans-serif';
 const SERIF = '"Noto Serif Bengali","Tiro Bangla",Georgia,"Nirmala UI","Bangla Sangam MN",serif';
 export const THEMES = [
@@ -13,6 +13,8 @@ export const THEMES = [
   { name: 'গোলাপি', a: '#a83262', b: '#fdeef3', c: '#e6a23c' },
   { name: 'টিল', a: '#0b7565', b: '#e4f3f0', c: '#f0a93b' },
 ];
+// English e age latin font, jate shundor dekhay; bangla likhle nije theke bangla font ashe
+const enFont = (f) => (/Serif/.test(f) ? 'Georgia,"Noto Serif","Times New Roman",' : '"Segoe UI",Roboto,"Helvetica Neue",Arial,') + f;
 const RED = '#c4232c';
 const bn = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
 const MONTHS = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
@@ -24,14 +26,17 @@ export const YEAR = now.getFullYear() + (now.getMonth() >= 9 ? 1 : 0); // Octobe
 // Aka-r helper
 export const paperOf = (d) => { const [s, l] = d.size || [210, 297]; return d.land ? [l, s] : [s, l]; };
 class G {
-  constructor(canvas, d, k, { theme, text, photos, focus, dims }) {
+  constructor(canvas, d, k, { theme, text, photos, focus, dims, lang = 'en' }) {
     [this.W, this.H] = dims || paperOf(d);
     canvas.width = Math.round(this.W * k); canvas.height = Math.round(this.H * k);
-    Object.assign(this, { k, t: theme, f: text, photos, focus });
+    Object.assign(this, { k, t: theme, f: text, photos, focus, lang });
     this.x = canvas.getContext('2d');
     this.x.scale(k, k); this.x.imageSmoothingQuality = 'high';
     this.rect(0, 0, this.W, this.H, '#fff');
   }
+  tr(s) { return tr(s, this.lang); }
+  n(v) { return this.lang === 'en' ? String(v) : bn(v); }
+  font(f = SANS) { return this.lang === 'en' ? enFont(f) : f; }
   rect(x, y, w, h, fill, r = 0) { this.shape(x, y, w, h, r); this.x.fillStyle = fill; this.x.fill(); }
   line(x, y, w, h, color, lw = 0.3, r = 0, dash = []) { this.shape(x, y, w, h, r); this.x.setLineDash(dash); this.x.strokeStyle = color; this.x.lineWidth = lw; this.x.stroke(); this.x.setLineDash([]); }
   shape(x, y, w, h, r) {
@@ -43,7 +48,7 @@ class G {
     if (!s) return;
     const c = this.x, k = this.k; c.save(); c.scale(1 / k, 1 / k);
     c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = color;
-    const set = (z) => { c.font = `${bold ? 700 : 400} ${z * k}px ${font}`; };
+    const set = (z) => { c.font = `${bold ? 700 : 400} ${z * k}px ${this.font(font)}`; };
     set(size); const w = c.measureText(s).width; if (w > max * k) set((size * max * k) / w);
     c.fillText(s, x * k, y * k); c.restore();
   }
@@ -51,7 +56,7 @@ class G {
   para(s, x, y, w, h, size, o = {}) {
     const c = this.x, k = this.k; let lines;
     for (; ; size *= 0.92) {
-      c.font = `${o.bold ? 700 : 400} ${size * k}px ${o.font || SANS}`; lines = [];
+      c.font = `${o.bold ? 700 : 400} ${size * k}px ${this.font(o.font)}`; lines = [];
       for (const p of String(s || '').split('\n')) {
         let l = '';
         for (const word of p.split(' ')) { const n = l ? `${l} ${word}` : word; if (l && c.measureText(n).width > w * k) { lines.push(l); l = word; } else l = n; }
@@ -66,7 +71,7 @@ class G {
   cols(s, x, y, w, h, size, n, gap, o = {}) {
     const c = this.x, k = this.k, cw = (w - gap * (n - 1)) / n; let lines, per;
     for (; ; size *= 0.94) {
-      c.font = `400 ${size * k}px ${o.font || SANS}`; lines = []; let l = '';
+      c.font = `400 ${size * k}px ${this.font(o.font)}`; lines = []; let l = '';
       for (const word of String(s || '').split(/\s+/)) { const t = l ? `${l} ${word}` : word; if (l && c.measureText(t).width > cw * k) { lines.push(l); l = word; } else l = t; }
       lines.push(l); per = Math.ceil(lines.length / n); if (per * size * 1.5 <= h || size < 2) break;
     }
@@ -88,10 +93,10 @@ class G {
   month(m, x, y, w, h, { head = this.t.a, box } = {}) {
     if (box) this.rect(x, y, w, h, box, 2);
     const p = box ? 2 : 0, cw = (w - 2 * p) / 7, th = h * 0.16, rh = (h - th - p) / 7, s = Math.min(rh * 0.68, cw * 0.62);
-    if (box) { this.rect(x, y, w, th, head, 2); this.text(MONTHS[m], x + w / 2, y + th / 2, th * 0.58, { color: '#fff', bold: true }); }
-    else this.text(MONTHS[m], x + p + cw * 0.2, y + th / 2, th * 0.68, { color: head, bold: true, align: 'left' });
-    DAY1.forEach((d, i) => this.text(d, x + p + cw * (i + 0.5), y + th + rh * 0.55, s * 0.85, { color: i > 4 ? RED : '#66727a' }));
-    this.dates(m, (n, col, row) => this.text(bn(n), x + p + cw * (col + 0.5), y + th + rh * (row + 1.5), s, { color: col > 4 ? RED : '#1d2429' }));
+    if (box) { this.rect(x, y, w, th, head, 2); this.text(this.tr(MONTHS[m]), x + w / 2, y + th / 2, th * 0.58, { color: '#fff', bold: true }); }
+    else this.text(this.tr(MONTHS[m]), x + p + cw * 0.2, y + th / 2, th * 0.68, { color: head, bold: true, align: 'left' });
+    DAY1.forEach((d, i) => this.text(this.tr(d), x + p + cw * (i + 0.5), y + th + rh * 0.55, s * 0.85, { color: i > 4 ? RED : '#66727a' }));
+    this.dates(m, (n, col, row) => this.text(this.n(n), x + p + cw * (col + 0.5), y + th + rh * (row + 1.5), s, { color: col > 4 ? RED : '#1d2429' }));
   }
   dates(m, fn, y = YEAR) { const f = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(); for (let d = 1; d <= n; d++) fn(d, (f + d - 1) % 7, Math.floor((f + d - 1) / 7)); }
   // Ek pata y onek gulo: kather (cut) dag shoho
@@ -127,32 +132,32 @@ export const DESIGNS = [
   ...TREND,
   { id: 'cal-photo', cat: 'cal', name: 'ছবির ক্যালেন্ডার', photos: 1, fields: [F('name', 'নিচের লেখা', 'আমাদের পরিবার')], draw(g) {
     g.photo(0, 0, 0, 210, 128); g.rect(0, 128, 210, 20, g.t.a);
-    g.text(g.f.name, 10, 138, 8, { color: '#fff', align: 'left', max: 135 }); g.text(bn(YEAR), 200, 138, 14, { color: g.t.c, bold: true, align: 'right' });
+    g.text(g.f.name, 10, 138, 8, { color: '#fff', align: 'left', max: 135 }); g.text(g.n(YEAR), 200, 138, 14, { color: g.t.c, bold: true, align: 'right' });
     for (let m = 0; m < 12; m++) g.month(m, 10 + (m % 4) * 48.5, 153 + Math.floor(m / 4) * 46, 44, 43);
   } },
   { id: 'cal-side', cat: 'cal', name: 'আড়াআড়ি ক্যালেন্ডার', land: true, photos: 1, fields: [F('name', 'ছবির নিচের লেখা', 'প্রিয় মুখ')], draw(g) {
     g.rect(0, 0, 297, 210, g.t.b); g.rect(0, 0, 96, 210, g.t.a); g.photo(0, 9, 9, 78, 118);
-    g.text(bn(YEAR), 48, 151, 27, { color: g.t.c, bold: true }); g.para(g.f.name, 9, 168, 78, 32, 8, { color: '#fff' });
+    g.text(g.n(YEAR), 48, 151, 27, { color: g.t.c, bold: true }); g.para(g.f.name, 9, 168, 78, 32, 8, { color: '#fff' });
     for (let m = 0; m < 12; m++) g.month(m, 103 + (m % 3) * 63, 8 + Math.floor(m / 3) * 49.5, 59, 45.5, { box: '#fff' });
   } },
   { id: 'cal-round', cat: 'cal', name: 'গোল ছবির ক্যালেন্ডার', photos: 1, fields: [F('name', 'বড় লেখা', 'শুভ নববর্ষ'), F('sub', 'ছোট লেখা', 'সবার জন্য শুভকামনা')], draw(g) {
     g.rect(0, 0, 210, 297, g.t.b); g.rect(0, 0, 210, 62, g.t.a); g.circle(56, 62, 46, '#fff'); g.photo(0, 13, 19, 86, 86, { r: 43 });
     g.text(g.f.name, 112, 27, 11, { color: '#fff', bold: true, align: 'left', max: 88 }); g.text(g.f.sub, 112, 44, 6, { color: '#fff', align: 'left', max: 88 });
-    g.text(bn(YEAR), 112, 86, 28, { color: g.t.a, bold: true, align: 'left' });
+    g.text(g.n(YEAR), 112, 86, 28, { color: g.t.a, bold: true, align: 'left' });
     for (let m = 0; m < 12; m++) g.month(m, 10 + (m % 3) * 65, 116 + Math.floor(m / 3) * 44, 60, 41, { box: '#fff' });
   } },
   { id: 'cal-shop', cat: 'cal', name: 'দোকানের ক্যালেন্ডার', fields: [F('name', 'দোকানের নাম', 'রহমান স্টোর'), F('sub', 'কী পাওয়া যায়', 'চাল, ডাল, তেল ও মুদি মালামাল'), F('tel', 'ফোন ও ঠিকানা', '০১৭০০-০০০০০০, গাজীপুর')], draw(g) {
     g.rect(0, 0, 210, 66, g.t.a); g.text(g.f.name, 105, 25, 20, { color: '#fff', bold: true, max: 186 }); g.text(g.f.sub, 105, 47, 7.5, { color: g.t.c, max: 186 });
-    g.text(bn(YEAR), 105, 79, 17, { color: g.t.a, bold: true });
+    g.text(g.n(YEAR), 105, 79, 17, { color: g.t.a, bold: true });
     for (let m = 0; m < 12; m++) g.month(m, 10 + (m % 3) * 65, 91 + Math.floor(m / 3) * 45.5, 60, 42.5, { box: g.t.b });
     g.rect(0, 275, 210, 22, g.t.a); g.text(g.f.tel, 105, 283.5, 7, { color: '#fff', max: 186 });
   } },
   { id: 'cal-month', cat: 'cal', name: 'এক মাসের প্ল্যানার', land: true, fields: [F('month', 'মাস', String((now.getMonth() + 1) % 12), { options: MONTHS })], draw(g) {
     const m = +g.f.month || 0; g.rect(0, 0, 297, 32, g.t.a);
-    g.text(MONTHS[m], 10, 16.5, 16, { color: '#fff', bold: true, align: 'left' }); g.text(bn(YEAR), 287, 16.5, 16, { color: g.t.c, bold: true, align: 'right' });
-    const w = 277 / 7; DAYS.forEach((d, i) => g.text(d, 10 + w * (i + 0.5), 39, 5.5, { bold: true, color: i > 4 ? RED : g.t.a }));
+    g.text(g.tr(MONTHS[m]), 10, 16.5, 16, { color: '#fff', bold: true, align: 'left' }); g.text(g.n(YEAR), 287, 16.5, 16, { color: g.t.c, bold: true, align: 'right' });
+    const w = 277 / 7; DAYS.forEach((d, i) => g.text(g.tr(d), 10 + w * (i + 0.5), 39, 5.5, { bold: true, color: i > 4 ? RED : g.t.a }));
     const rows = Math.ceil((new Date(YEAR, m, 1).getDay() + new Date(YEAR, m + 1, 0).getDate()) / 7), h = 157 / rows;
-    g.dates(m, (n, c, r) => { g.rect(10 + c * w, 45 + r * h, w - 1.5, h - 1.5, c > 4 ? '#fdf0ef' : g.t.b, 1.5); g.text(bn(n), 13 + c * w, 50.5 + r * h, 7, { align: 'left', bold: true, color: c > 4 ? RED : g.t.a }); });
+    g.dates(m, (n, c, r) => { g.rect(10 + c * w, 45 + r * h, w - 1.5, h - 1.5, c > 4 ? '#fdf0ef' : g.t.b, 1.5); g.text(g.n(n), 13 + c * w, 50.5 + r * h, 7, { align: 'left', bold: true, color: c > 4 ? RED : g.t.a }); });
   } },
 
   { id: 'any', cat: 'photo', free: true, start: '4x6', name: 'শুধু ছবি, যেকোনো মাপে', photos: 1, fields: [F('edge', 'কিনারা', '0', { options: ['ছবি পুরো কাগজে', 'সাদা কিনারা'] }), F('name', 'নিচে লেখা (না দিলেও চলে)', '', { optional: true })], draw(g) {
@@ -205,7 +210,7 @@ export const DESIGNS = [
   { id: 'birthday', cat: 'card', name: 'জন্মদিনের কার্ড', photos: 1, fields: [F('name', 'কার জন্মদিন', 'আয়ান'), F('sub', 'কথা', 'অনেক অনেক ভালোবাসা ও শুভকামনা')], draw(g) {
     g.rect(0, 0, 210, 297, g.t.b); for (let i = 0; i < 46; i++) { const x = (i * 67) % 210, y = (i * 41) % 92; [g.t.a, g.t.c, '#fff'].forEach((c, j) => i % 3 === j && (i % 2 ? g.circle(x, y, 2, c) : g.star(x, y, 3, c))); }
     g.circle(105, 134, 66, g.t.c); g.photo(0, 43, 72, 124, 124, { r: 62 });
-    g.text('শুভ জন্মদিন', 105, 222, 23, { bold: true, color: g.t.a, max: 180 }); g.text(g.f.name, 105, 248, 17, { bold: true, color: RED, max: 180 }); g.para(g.f.sub, 20, 261, 170, 24, 7.5);
+    g.text(g.tr('শুভ জন্মদিন'), 105, 222, 23, { bold: true, color: g.t.a, max: 180 }); g.text(g.f.name, 105, 248, 17, { bold: true, color: RED, max: 180 }); g.para(g.f.sub, 20, 261, 170, 24, 7.5);
   } },
   { id: 'invite', sheet: true, cat: 'wed', name: 'দাওয়াত কার্ড (২টা)', land: true, fields: [F('name', 'কীসের দাওয়াত', 'শুভ বিবাহ'), F('who', 'কাদের', 'রাকিব ও সুমাইয়া'), F('sub', 'কথা', 'আপনি সপরিবারে আমন্ত্রিত', { area: true }), F('when', 'তারিখ ও সময়', 'শুক্রবার, দুপুর ১টা'), F('addr', 'জায়গা', 'কমিউনিটি সেন্টার, গাজীপুর')], draw(g) {
     g.grid(2, 1, 148.5, 210, 0, (x, y) => {
@@ -219,7 +224,7 @@ export const DESIGNS = [
     g.grid(2, 2, 105, 148.5, 0, (x, y) => {
       g.rect(x, y, 105, 148.5, g.t.a); g.line(x + 7, y + 7, 91, 134.5, g.t.c, 0.5, 4); g.moon(x + 49, y + 42, 17, g.t.c, g.t.a); g.star(x + 64, y + 38, 6, g.t.c);
       for (const [a, b] of [[20, 24], [84, 22], [24, 62], [86, 60]]) g.star(x + a, y + b, 2, '#fff');
-      g.text('ঈদ মোবারক', x + 52.5, y + 82, 13, { color: '#fff', bold: true, max: 82 }); g.para(g.f.sub, x + 14, y + 93, 77, 24, 5.5, { color: '#fff' }); g.text(g.f.name, x + 52.5, y + 126, 6, { color: g.t.c, max: 80 });
+      g.text(g.tr('ঈদ মোবারক'), x + 52.5, y + 82, 13, { color: '#fff', bold: true, max: 82 }); g.para(g.f.sub, x + 14, y + 93, 77, 24, 5.5, { color: '#fff' }); g.text(g.f.name, x + 52.5, y + 126, 6, { color: g.t.c, max: 80 });
     });
   } },
 
@@ -227,14 +232,14 @@ export const DESIGNS = [
     g.grid(2, 5, 94, 54, 2, (x, y) => {
       g.rect(x, y, 94, 54, g.t.b); g.rect(x + 3, y + 3, 88, 48, '#fff', 3); g.rect(x + 3, y + 3, 88, 11, g.t.a, 3); g.text(g.f.sub, x + 47, y + 8.7, 4.6, { color: '#fff', bold: true, max: 80 });
       const o = { align: 'left', max: 60 }, l = { align: 'left', color: '#66727a' };
-      g.text('নাম', x + 8, y + 21, 4, l); g.text(g.f.name, x + 24, y + 21, 5.4, { ...o, bold: true }); g.text('শ্রেণি', x + 8, y + 31, 4, l); g.text(g.f.cls, x + 24, y + 31, 4.8, { ...o, max: 24 });
-      g.text('রোল', x + 52, y + 31, 4, l); g.text(g.f.roll, x + 66, y + 31, 4.8, { ...o, max: 20 }); g.text('বিষয়', x + 8, y + 42, 4, l); g.rect(x + 24, y + 44.5, 60, 0.3, '#8b979e');
+      g.text(g.tr('নাম'), x + 8, y + 21, 4, l); g.text(g.f.name, x + 24, y + 21, 5.4, { ...o, bold: true }); g.text(g.tr('শ্রেণি'), x + 8, y + 31, 4, l); g.text(g.f.cls, x + 24, y + 31, 4.8, { ...o, max: 24 });
+      g.text(g.tr('রোল'), x + 52, y + 31, 4, l); g.text(g.f.roll, x + 66, y + 31, 4.8, { ...o, max: 20 }); g.text(g.tr('বিষয়'), x + 8, y + 42, 4, l); g.rect(x + 24, y + 44.5, 60, 0.3, '#8b979e');
     });
   } },
   { id: 'thanks', sheet: true, cat: 'label', name: 'ধন্যবাদ স্টিকার (১২টা)', fields: [F('name', 'পেজ বা দোকানের নাম', 'আমার শপ'), F('sub', 'ছোট লেখা', 'আবার আসবেন')], draw(g) {
     g.grid(3, 4, 60, 60, 4, (x, y) => {
       g.circle(x + 30, y + 30, 30, g.t.a); g.circle(x + 30, y + 30, 27, g.t.b); g.star(x + 30, y + 13, 4, g.t.c);
-      g.text('ধন্যবাদ', x + 30, y + 26, 10, { bold: true, color: g.t.a, max: 44 }); g.text(g.f.name, x + 30, y + 38, 5.5, { bold: true, max: 44 }); g.text(g.f.sub, x + 30, y + 46, 3.8, { max: 34 });
+      g.text(g.tr('ধন্যবাদ'), x + 30, y + 26, 10, { bold: true, color: g.t.a, max: 44 }); g.text(g.f.name, x + 30, y + 38, 5.5, { bold: true, max: 44 }); g.text(g.f.sub, x + 30, y + 46, 3.8, { max: 34 });
     }, false);
   } },
   { id: 'photo-sticker', sheet: true, cat: 'label', name: 'গোল ছবির স্টিকার (১২টা)', photos: 12, fields: [F('name', 'নাম (না দিলেও চলে)', '', { optional: true })], draw(g) {
@@ -249,17 +254,17 @@ export const DESIGNS = [
   } },
   { id: 'cert', cat: 'more', name: 'সনদ / সার্টিফিকেট', land: true, fields: [F('org', 'প্রতিষ্ঠানের নাম', 'আলোর পাঠশালা'), F('name', 'যাকে দেওয়া হবে', 'আয়ান রহমান'), F('sub', 'কেন দেওয়া হলো', 'চিত্রাঙ্কন প্রতিযোগিতায় প্রথম স্থান অর্জনের জন্য', { area: true }), F('sign', 'কে সই করবেন', 'প্রধান শিক্ষক')], draw(g) {
     g.rect(0, 0, 297, 210, g.t.a); g.rect(9, 9, 279, 192, '#fff'); g.line(13, 13, 271, 184, g.t.c, 1.1); g.line(16, 16, 265, 178, g.t.a, 0.3);
-    g.text(g.f.org, 148.5, 36, 10, { bold: true, max: 230 }); g.text('সনদপত্র', 148.5, 63, 24, { bold: true, color: g.t.a, font: SERIF });
-    g.text('এই সনদ দেওয়া হলো', 148.5, 85, 6.5, { color: '#55616a' }); g.text(g.f.name, 148.5, 104, 17, { bold: true, color: RED, font: SERIF, max: 220 }); g.rect(78, 114, 141, 0.4, '#8b979e'); g.para(g.f.sub, 43, 119, 211, 30, 7.5);
+    g.text(g.f.org, 148.5, 36, 10, { bold: true, max: 230 }); g.text(g.tr('সনদপত্র'), 148.5, 63, 24, { bold: true, color: g.t.a, font: SERIF });
+    g.text(g.tr('এই সনদ দেওয়া হলো'), 148.5, 85, 6.5, { color: '#55616a' }); g.text(g.f.name, 148.5, 104, 17, { bold: true, color: RED, font: SERIF, max: 220 }); g.rect(78, 114, 141, 0.4, '#8b979e'); g.para(g.f.sub, 43, 119, 211, 30, 7.5);
     g.star(148.5, 172, 13, g.t.c, 14, 0.82); g.star(148.5, 172, 6.5, '#fff');
-    for (const [x, s] of [[65, 'তারিখ'], [232, g.f.sign]]) { g.rect(x - 28, 175, 56, 0.4, '#44505a'); g.text(s, x, 182, 5.5, { max: 60 }); }
+    for (const [x, s] of [[65, g.tr('তারিখ')], [232, g.f.sign]]) { g.rect(x - 28, 175, 56, 0.4, '#44505a'); g.text(s, x, 182, 5.5, { max: 60 }); }
   } },
   { id: 'routine', cat: 'more', name: 'ক্লাস রুটিন', land: true, fields: [F('name', 'নাম', 'আয়ানের রুটিন')], draw(g) {
     g.rect(0, 0, 297, 210, g.t.b); g.text(g.f.name, 148.5, 21, 15, { bold: true, color: g.t.a, max: 270 });
     const w = 38, h = 24, d = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতি', 'শনিবার'];
-    g.rect(10, 37, 39, 13, g.t.a, 2); g.text('দিন', 29.5, 43.5, 6, { color: '#fff', bold: true });
-    for (let i = 0; i < 6; i++) { const x = 50.5 + i * 39.7; g.rect(x, 37, w, 13, g.t.a, 2); g.text(['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ'][i], x + w / 2, 43.5, 6, { color: '#fff', bold: true }); for (let r = 0; r < 6; r++) g.rect(x, 52 + r * 25.2, w, h, '#fff', 2); }
-    d.forEach((s, r) => { g.rect(10, 52 + r * 25.2, 39, h, g.t.c, 2); g.text(s, 29.5, 52 + r * 25.2 + h / 2, 6.5, { bold: true, max: 35 }); });
+    g.rect(10, 37, 39, 13, g.t.a, 2); g.text(g.tr('দিন'), 29.5, 43.5, 6, { color: '#fff', bold: true });
+    for (let i = 0; i < 6; i++) { const x = 50.5 + i * 39.7; g.rect(x, 37, w, 13, g.t.a, 2); g.text(g.tr(['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ'][i]), x + w / 2, 43.5, 6, { color: '#fff', bold: true }); for (let r = 0; r < 6; r++) g.rect(x, 52 + r * 25.2, w, h, '#fff', 2); }
+    d.forEach((s, r) => { g.rect(10, 52 + r * 25.2, 39, h, g.t.c, 2); g.text(g.tr(s), 29.5, 52 + r * 25.2 + h / 2, 6.5, { bold: true, max: 35 }); });
   } },
   { id: 'notice', cat: 'more', name: 'দোকানের নোটিশ', fields: [F('name', 'বড় লেখা', 'বিশেষ ছাড়'), F('sub', 'বিস্তারিত', 'এই সপ্তাহে সব পণ্যে ১০% ছাড়', { area: true }), F('tel', 'দোকান ও ফোন', 'রহমান স্টোর, ০১৭০০-০০০০০০')], draw(g) {
     g.rect(0, 0, 210, 297, g.t.a); g.rect(10, 10, 190, 277, '#fff', 5); g.rect(10, 38, 190, 72, g.t.c); g.text(g.f.name, 105, 74, 34, { bold: true, color: '#1d2429', max: 174 });
@@ -278,23 +283,25 @@ export function compose(d, t, k, opt) {
   for (const c of t.cells) { x.drawImage(one, (c.x + (w - dw * s) / 2) * k, (c.y + (h - dh * s) / 2) * k); if (t.cells.length > 1) x.strokeRect(c.x * k, c.y * k, w * k, h * k); }
   one.width = one.height = 0; return out;
 }
-export const sampleText = (d) => Object.fromEntries(d.fields.map((f) => [f.id, f.sample]));
+export const sampleText = (d, lang = 'en') => Object.fromEntries(d.fields.map((f) => [f.id, tr(f.sample, lang)]));
 
 /* ---------- Pata ---------- */
 const el = (tag, p = {}, ...kids) => { const e = Object.assign(document.createElement(tag), p); e.append(...kids); return e; };
 const toCanvas = (b, max) => { const s = Math.min(1, max / Math.max(b.width, b.height)), c = el('canvas'); c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height); b.close(); return c; };
 const themeOf = (d) => THEMES[d.th ?? DESIGNS.indexOf(d) % THEMES.length];
 
-export function setupDesigns({ root, gallery, onAdd, onMode }) {
+export function setupDesigns({ root, onAdd }) {
   const $ = (s) => root.querySelector(s);
-  let cat = CATS[0][0], cur = null, theme = THEMES[0], photos = [], text = {}, raf = 0, job = 0, size = SIZES[0];
+  let cat = CATS[0][0], cur = null, theme = THEMES[0], photos = [], text = {}, raf = 0, job = 0, size = SIZES[0], lang = 'en';
   const cats = CATS.map(([id, name]) => { const b = el('button', { type: 'button', textContent: name, id: `cat-${id}` }); b.onclick = () => { cat = id; list(); }; return b; });
   $('.cats').append(...cats);
+  const langs = [...$('.lang').querySelectorAll('button')]; for (const b of langs) b.onclick = () => { lang = b.dataset.lang; for (const q of langs) q.setAttribute('aria-pressed', q === b); list(); };
+  const nameOf = (d) => tr(d.name, lang);
   async function list() {
     for (const b of cats) b.setAttribute('aria-pressed', b.id === `cat-${cat}`);
-    const mine = ++job, cards = DESIGNS.filter((d) => d.cat === cat).map((d) => { const c = el('canvas'), b = el('button', { type: 'button', className: 'design' }, el('span', { className: 'pic' }, c), el('b', { textContent: d.name })); [c.width, c.height] = paperOf(d); b.onclick = () => open(d); return [d, c, b]; });
+    const mine = ++job, cards = DESIGNS.filter((d) => d.cat === cat).map((d) => { const c = el('canvas'), b = el('button', { type: 'button', className: 'design' }, el('span', { className: 'pic' }, c), el('b', { textContent: nameOf(d) })); [c.width, c.height] = paperOf(d); b.onclick = () => open(d); return [d, c, b]; });
     $('.grid').replaceChildren(...cards.map((x) => x[2]));
-    for (const [d, c] of cards) { await new Promise((r) => setTimeout(r)); if (mine !== job) return; render(c, d, 340 / paperOf(d)[0], { theme: themeOf(d), text: sampleText(d), photos: [], focus: 0.35 }); }
+    for (const [d, c] of cards) { await new Promise((r) => setTimeout(r)); if (mine !== job) return; render(c, d, 340 / paperOf(d)[0], { theme: themeOf(d), text: sampleText(d, lang), photos: [], focus: 0.35, lang }); }
   }
   /* Maap: free = chobi oi maape kata hoy; onno design puro ta rekhe choto-boro hoy */
   const isLand = () => (cur.free ? !!photos[0] && photos[0].width > photos[0].height : !!cur.land);
@@ -302,7 +309,7 @@ export function setupDesigns({ root, gallery, onAdd, onMode }) {
     if (size.id === 'custom') return [clampCm($('.cw').value, 210), clampCm($('.ch').value, 297)];
     return isLand() ? [size.h, size.w] : [size.w, size.h];
   }
-  const opt = () => ({ theme, text, photos, focus: +$('.focus').value / 100, dims: cur.free ? cell() : undefined });
+  const opt = () => ({ lang, theme, text, photos, focus: +$('.focus').value / 100, dims: cur.free ? cell() : undefined });
   function draw() {
     cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
       if (!cur) return; const o = opt(), [w] = o.dims || paperOf(cur); render($('.preview'), cur, Math.min(24, 760 / w), o);
@@ -317,19 +324,20 @@ export function setupDesigns({ root, gallery, onAdd, onMode }) {
     $('.customSize').hidden = size.id !== 'custom';
   }
   function open(d) {
-    cur = d; theme = themeOf(d); text = sampleText(d); say(''); size = SIZES.find((s) => s.id === (d.start || 'A4'));
-    $('.browse').hidden = true; $('.edit').hidden = false; $('.edit h2').textContent = d.name;
-    $('.photoPick').hidden = $('.fromFree').hidden = !d.photos; $('.themes').hidden = !!d.free; $('.sizeBox').hidden = !!d.sheet;
+    cur = d; theme = themeOf(d); text = sampleText(d, lang); say(''); size = SIZES.find((s) => s.id === (d.start || 'A4'));
+    $('.browse').hidden = true; $('.edit').hidden = false; $('.edit h2').textContent = nameOf(d);
+    $('.photoPick').hidden = !d.photos; $('.themes').hidden = !!d.free; $('.sizeBox').hidden = !!d.sheet;
     $('.photoPick strong').textContent = d.photos > 1 ? `নিজের ছবি (${bn(d.photos)}টা পর্যন্ত)` : 'নিজের ছবি বাছুন';
     $('.dfiles').multiple = d.photos > 1; count(); drawSizes();
     const marks = () => { for (const b of $('.themes').children) b.setAttribute('aria-pressed', b.t === theme); };
     $('.themes').replaceChildren(...THEMES.map((t) => { const b = el('button', { type: 'button', title: t.name, t }); b.style.background = t.a; b.setAttribute('aria-label', t.name); b.onclick = () => { theme = t; marks(); draw(); }; return b; })); marks();
     // Namuna lekha shudhu dekhate; customer na likhle order e jay na
     $('.fields').replaceChildren(...d.fields.map((f) => {
-      const i = f.options ? el('select', {}, ...f.options.map((o, n) => el('option', { value: n, textContent: o }))) : el(f.area ? 'textarea' : 'input', { placeholder: f.sample && !f.date ? `যেমন: ${f.sample.replace(/\n/g, ' ')}` : '', maxLength: f.max || (f.area ? 160 : 60) });
+      const sample = tr(f.sample, lang);
+      const i = f.options ? el('select', {}, ...f.options.map((o, n) => el('option', { value: n, textContent: tr(o, lang) }))) : el(f.area ? 'textarea' : 'input', { placeholder: f.sample && !f.date ? `যেমন: ${sample.replace(/\n/g, ' ')}` : '', maxLength: f.max || (f.area ? 160 : 60) });
       if (f.options) i.value = f.sample; else if (!f.area) i.type = f.date ? 'date' : 'text';
       if (f.area && f.max) i.rows = 5;
-      i.dataset.f = f.id; i.oninput = () => { text[f.id] = i.value.trim() || f.sample; say(''); draw(); };
+      i.dataset.f = f.id; i.oninput = () => { text[f.id] = i.value.trim() || sample; say(''); draw(); };
       return el('label', { textContent: f.label }, i);
     }));
     draw(); scrollTo(0, 0);
@@ -354,39 +362,9 @@ export function setupDesigns({ root, gallery, onAdd, onMode }) {
       await new Promise((r) => setTimeout(r, 30)); c = compose(cur, t, t && size.sheet !== 'A4' ? 13 : 10, opt());
       const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92)); if (!blob) throw 0;
       const [w, h] = t ? cell() : [], label = cur.sheet ? '' : size.id === 'custom' ? ` ${w / 10}x${h / 10}cm` : size.id === size.sheet ? '' : ` ${size.id}`;
-      const name = `Design${!t || size.sheet === 'A4' ? '' : size.sheet}-${cur.name.replace(/[\/\\"]/g, '')}${label}.jpg`;
+      const name = `Design${!t || size.sheet === 'A4' ? '' : size.sheet}-${nameOf(cur).replace(/[\/\\"]/g, '')}${label}.jpg`;
       close(); onAdd(new File([blob], name, { type: 'image/jpeg' }));
-    } catch { say('ডিজাইন তৈরি হলো না। আবার চেষ্টা করুন।'); } finally { if (c) c.width = c.height = 0; b.disabled = false; b.textContent = 'অর্ডারে যোগ করুন'; }
+    } catch (e) { console.error(e); say('ডিজাইন তৈরি হলো না। আবার চেষ্টা করুন।'); } finally { if (c) c.width = c.height = 0; b.disabled = false; b.textContent = 'অর্ডারে যোগ করুন'; }
   };
-
-  /* ---------- Free chobi ---------- */
-  const g$ = (s) => gallery.querySelector(s); let forEdit = false, gjob = 0;
-  const gcats = GALLERY.map((g) => { const b = el('button', { type: 'button', textContent: g.name }); b.onclick = () => { g$('.gq').value = ''; showPhotos(g.photos, b); }; return b; });
-  g$('.cats').append(...gcats);
-  function showPhotos(items, btn) {
-    ++gjob; for (const b of gcats) b.setAttribute('aria-pressed', b === btn); g$('.gmsg').hidden = true;
-    g$('.photos').replaceChildren(...items.map((p) => { const b = el('button', { type: 'button' }, el('img', { src: thumbUrl(p, 330), alt: p.name, loading: 'lazy' })); b.setAttribute('aria-label', `এই ছবি নিন: ${p.name}`); b.onclick = () => take(p, b); return b; }));
-  }
-  const gsay = (m) => { g$('.gmsg').textContent = m; g$('.gmsg').hidden = false; };
-  async function take(p, b) {
-    if (g$('.busy')) return; b.classList.add('busy'); gsay('ছবি আসছে…');
-    try {
-      const many = forEdit && cur.photos > 1, r = await fetch(thumbUrl(p, many ? 1280 : p.w > 1920 ? 1920 : 1280)); if (!r.ok) throw 0;
-      const c = toCanvas(await createImageBitmap(await r.blob()), 2400);
-      photos = many ? [...photos, c].slice(-cur.photos) : [c]; const back = forEdit; onMode('designs', true);
-      if (back) { count(); draw(); } else open(DESIGNS.find((d) => d.free));
-    } catch { gsay('ছবি আনা গেল না। নেট দেখে আবার চেষ্টা করুন।'); } finally { b.classList.remove('busy'); }
-  }
-  g$('form').onsubmit = async (e) => {
-    e.preventDefault(); const q = g$('.gq').value.trim(); if (!q) return;
-    const mine = ++gjob; for (const b of gcats) b.setAttribute('aria-pressed', false); g$('.photos').replaceChildren(); gsay('খুঁজছি…');
-    const r = await searchPhotos(q); if (mine !== gjob) return;
-    if (r === null) return gsay('ছবির সাইট এখন ব্যস্ত। একটু পরে আবার খুঁজুন, বা উপরের বিষয় থেকে নিন।');
-    if (!r.length) return gsay('কিছু পাওয়া যায়নি। ইংরেজিতে লিখে দেখুন, যেমন: flower');
-    showPhotos(r);
-  };
-  $('.fromFree').onclick = () => onMode('free', true);
-  return { start: (mode, keep) => {
-    if (mode === 'free') { forEdit = !!keep && !!cur; if (!g$('.photos').children.length) showPhotos(GALLERY[0].photos, gcats[0]); } else if (!keep && !$('.grid').children.length) list();
-  } };
+  return { start: () => { if (!$('.grid').children.length) list(); } };
 }

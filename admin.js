@@ -1,7 +1,8 @@
 import { sheetLayout, PAPERS } from './layout.js';
 import { SIZES, SHEETS, tile, clampCm } from './sizes.js';
 import { createClient } from './vendor/supabase.js';
-import { SUPABASE_URL, SUPABASE_KEY, SHOP_NAME } from './config.js';
+import * as config from './config.js';
+const { SUPABASE_URL, SUPABASE_KEY, SHOP_NAME, PASSPORT = false } = config;
 
 const $ = (id) => document.getElementById(id);
 const sb = SUPABASE_URL ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
@@ -35,6 +36,7 @@ function tab(name) {
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-current', b.dataset.tab === name);
   for (const t of ['orders', 'pass', 'qr']) $(`tab-${t}`).hidden = t !== name;
 }
+document.querySelector('[data-tab=pass]').hidden = !PASSPORT;
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => tab(b.dataset.tab);
 
 /* ---------- Login ---------- */
@@ -116,7 +118,7 @@ function szOne(k) {
   x.drawImage(bmp, (c.width - bmp.width * s) / 2, (c.height - bmp.height * s) * ($('szFit').checked ? 0.5 : 0.35), bmp.width * s, bmp.height * s); return c;
 }
 function drawSizer(fresh) {
-  $('szSizes').replaceChildren(...SIZES.map((s) => { const b = el('button', { textContent: s.name }); b.setAttribute('aria-pressed', s === sz.size); b.onclick = () => { sz.size = s; drawSizer(true); }; return b; }));
+  $('szSizes').replaceChildren(...SIZES.filter((s) => PASSPORT || !s.small).map((s) => { const b = el('button', { textContent: s.name }); b.setAttribute('aria-pressed', s === sz.size); b.onclick = () => { sz.size = s; drawSizer(true); }; return b; }));
   $('szCustom').hidden = sz.size.id !== 'custom';
   const all = tile(...szCell(), sz.size.sheet); if (fresh) $('szN').value = all.n || 1; $('szN').max = all.n;
   const t = sz.tile = tile(...szCell(), sz.size.sheet, Math.max(1, Math.min(all.n, Math.floor(+$('szN').value) || 1)));
@@ -268,8 +270,8 @@ function drawDetail() {
       sizeBtn.onclick = () => busy(sizeBtn, 'খুলছে…', async () => openSizer(await getBlob(f)));
     }
     if (f.kind === 'image') {
-      pass = el('button', { textContent: 'পাসপোর্ট ছবি' });
-      pass.onclick = () => { tab('pass'); loadCutout(() => getBlob(f), `${o.code}-${o.folder}`); };
+      if (PASSPORT) pass = el('button', { textContent: 'পাসপোর্ট ছবি' });
+      if (pass) pass.onclick = () => { tab('pass'); loadCutout(() => getBlob(f), `${o.code}-${o.folder}`); };
       const pic = el('img', { alt: '' });
       thumb = el('button', { className: 'thumb', title: 'মাপ বেছে প্রিন্ট' }, pic); thumb.setAttribute('aria-label', `${f.name}: মাপ বেছে প্রিন্ট`); thumb.onclick = () => sizeBtn.click();
       getBlob(f).then((b) => { pic.src = URL.createObjectURL(b); pic.onload = () => URL.revokeObjectURL(pic.src); }).catch(() => {});
@@ -294,7 +296,7 @@ function drawDetail() {
       el('a', { href: u, download: f.name }).click();
       setTimeout(() => URL.revokeObjectURL(u), 60_000);
     });
-    return el('div', { className: 'file' }, thumb, el('div', { className: 'name', textContent: f.name }), el('div', { className: 'acts' }, p, sizeBtn, pass, share, d));
+    return el('div', { className: 'file' }, thumb, el('div', { className: 'name', textContent: f.name }), el('div', { className: 'acts' }, ...[p, sizeBtn, pass, share, d].filter(Boolean)));
   });
   const want = `${o.copies} কপি, ${o.color === 'color' ? 'রঙিন' : 'সাদা-কালো'}, ${o.sides === 'double' ? 'দুই পিঠ' : 'এক পিঠ'}`;
   $('detail').replaceChildren(...[

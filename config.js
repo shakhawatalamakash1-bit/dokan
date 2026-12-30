@@ -7,4 +7,4 @@ export const SHOP_ADDRESS = 'Mouza: Chatar, United Tower, Shop No. 12, Swapnonir
 
 // Customer er patay "আর কী কাজ লাগবে". Je kaj koren na seta muche din, notun ta jog korun.
 // Pore chalu hole jog korben: 'লেমিনেটিং', 'স্পাইরাল বাইন্ডিং'
-export const SERVICES = ['ফটোকপি', 'কালার প্রিন্ট', 'ছবি প্রিন্ট', 'পাসপোর্ট ছবি', 'স্ক্যান', 'টাইপিং', 'গ্রাফিক ডিজাইন', 'ভিজিটিং কার্ড', 'আইডি কার্ড', 'স্টিকার'];
+export const SERVICES = ['ফটোকপি', 'কালার প্রিন্ট', 'ছবি প্রিন্ট', '৪×৬ গ্লসি ছবি', 'পাসপোর্ট ছবি', 'স্ক্যান', 'টাইপিং', 'গ্রাফিক ডিজাইন', 'ভিজিটিং কার্ড', 'আইডি কার্ড', 'স্টিকার'];

@@ -1,4 +1,5 @@
 import { sheetLayout, PAPERS } from './layout.js';
+import { SIZES, SHEETS, tile, clampCm } from './sizes.js';
 import { createClient } from './vendor/supabase.js';
 import { SUPABASE_URL, SUPABASE_KEY, SHOP_NAME } from './config.js';
 
@@ -92,14 +93,47 @@ function fitCell(url, iw, ih, pw, ph, m) {
   const s = Math.min((pw - 2 * m) / iw, (ph - 2 * m) / ih);
   return { url, w: iw * s, h: ih * s, x: (pw - iw * s) / 2, y: (ph - ih * s) / 2 };
 }
-async function printImage(blob, exact) { // exact: design er maap (card, sticker) 100% thakte hobe
+async function printImage(blob, sheet) { // sheet: design er kagoj; tokhon maap 100% thakte hobe
   freshUrls();
   const bmp = await createImageBitmap(blob);
-  const [pw, ph] = bmp.width > bmp.height ? [297, 210] : [210, 297];
-  const cell = fitCell(blobUrl(blob), bmp.width, bmp.height, pw, ph, exact ? 0 : 5);
+  const [s, l] = SHEETS[sheet || 'A4'], [pw, ph] = bmp.width > bmp.height ? [l, s] : [s, l];
+  const cell = fitCell(blobUrl(blob), bmp.width, bmp.height, pw, ph, sheet ? 0 : 5);
   bmp.close();
   await printPages(pw, ph, [[cell]]);
 }
+/* Chobite click -> maap -> print */
+let sz = null; // { blob, bmp, size, full }
+async function openSizer(blob) {
+  sz = { blob, bmp: await createImageBitmap(blob), size: SIZES.find((s) => s.id === '4x6') };
+  $('szFit').checked = false; $('sizer').showModal(); drawSizer(true);
+}
+const szCell = () => sz.size.id === 'custom' ? [clampCm($('szW').value, 210), clampCm($('szH').value, 297)] : sz.bmp.width > sz.bmp.height ? [sz.size.h, sz.size.w] : [sz.size.w, sz.size.h];
+// Ek ta chobi thik maape: kete bhora, ba puro rekhe shada
+function szOne(k) {
+  const [w, h] = szCell(), c = el('canvas', { width: Math.round(w * k), height: Math.round(h * k) }), x = c.getContext('2d'), { bmp } = sz;
+  const s = Math[$('szFit').checked ? 'min' : 'max'](c.width / bmp.width, c.height / bmp.height);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
+  x.drawImage(bmp, (c.width - bmp.width * s) / 2, (c.height - bmp.height * s) * ($('szFit').checked ? 0.5 : 0.35), bmp.width * s, bmp.height * s); return c;
+}
+function drawSizer(fresh) {
+  $('szSizes').replaceChildren(...SIZES.map((s) => { const b = el('button', { textContent: s.name }); b.setAttribute('aria-pressed', s === sz.size); b.onclick = () => { sz.size = s; drawSizer(true); }; return b; }));
+  $('szCustom').hidden = sz.size.id !== 'custom';
+  const all = tile(...szCell(), sz.size.sheet); if (fresh) $('szN').value = all.n || 1; $('szN').max = all.n;
+  const t = sz.tile = tile(...szCell(), sz.size.sheet, Math.max(1, Math.min(all.n, Math.floor(+$('szN').value) || 1)));
+  const k = 2, c = $('szCanvas'), x = c.getContext('2d'); c.width = t.pw * k; c.height = t.ph * k; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  if (t.n) { const one = szOne(Math.min(4, 900 / Math.max(...szCell()))); x.imageSmoothingQuality = 'high'; for (const q of t.cells) x.drawImage(one, q.x * k, q.y * k, q.w * k, q.h * k); }
+  $('szPrint').disabled = !t.n;
+  $('szMsg').textContent = !t.n ? 'এই মাপ A4 কাগজে ধরে না' : `প্রিন্টারে ${{ A4: 'A4', '4x6': '৪×৬ ইঞ্চি', '5x7': '৫×৭ ইঞ্চি' }[sz.size.sheet]} কাগজ দিন। এক কাগজে সর্বোচ্চ ${all.n.toLocaleString("bn-BD")}টা।`;
+}
+for (const i of ['szW', 'szH']) $(i).oninput = () => drawSizer(true);
+$('szN').oninput = $('szFit').onchange = () => drawSizer();
+$('szClose').onclick = () => $('sizer').close();
+$('sizer').onclose = () => { sz?.bmp.close(); sz = null; };
+$('szPrint').onclick = () => busy($('szPrint'), 'খুলছে…', async () => {
+  const { tile: t } = sz, one = szOne(Math.min(12, 2600 / Math.max(...szCell()))), b = await new Promise((r) => one.toBlob(r, 'image/jpeg', 0.94));
+  freshUrls(); const url = blobUrl(b); $('sizer').close();
+  await printPages(t.pw, t.ph, [t.cells.map((c) => ({ ...c, url, border: t.cells.length > 1 }))]);
+});
 async function printPdf(blob, progress) {
   freshUrls();
   if (!isPhone) {
@@ -219,19 +253,26 @@ function drawDetail() {
       busy(delBtn, '…', async () => { await removeOrder(o); select(null); await refresh(); });
   };
   const rows = o.files.map((f) => {
-    let p = null, pass = null, thumb;
+    let p = null, sizeBtn = null, pass = null, thumb;
+    const m = /^Design(4x6|5x7)?-/.exec(f.name), sheet = m && (m[1] || 'A4'); // kon kagoje
     if (f.kind !== 'word') {
       p = el('button', { className: 'main', textContent: 'প্রিন্ট' });
       p.onclick = () => busy(p, 'খুলছে…', async () => {
         const b = await getBlob(f);
-        await (f.kind === 'image' ? printImage(b, f.name.startsWith('Design-')) : printPdf(b, (t) => { p.textContent = t; }));
+        await (f.kind === 'image' ? printImage(b, sheet) : printPdf(b, (t) => { p.textContent = t; }));
       });
+    }
+    if (sheet && sheet !== 'A4') p.textContent = `প্রিন্ট (${sheet} কাগজ)`;
+    if (f.kind === 'image') {
+      sizeBtn = el('button', { textContent: 'মাপ বেছে প্রিন্ট' });
+      sizeBtn.onclick = () => busy(sizeBtn, 'খুলছে…', async () => openSizer(await getBlob(f)));
     }
     if (f.kind === 'image') {
       pass = el('button', { textContent: 'পাসপোর্ট ছবি' });
       pass.onclick = () => { tab('pass'); loadCutout(() => getBlob(f), `${o.code}-${o.folder}`); };
-      thumb = el('img', { className: 'thumb', alt: '' });
-      getBlob(f).then((b) => { thumb.src = URL.createObjectURL(b); thumb.onload = () => URL.revokeObjectURL(thumb.src); }).catch(() => {});
+      const pic = el('img', { alt: '' });
+      thumb = el('button', { className: 'thumb', title: 'মাপ বেছে প্রিন্ট' }, pic); thumb.setAttribute('aria-label', `${f.name}: মাপ বেছে প্রিন্ট`); thumb.onclick = () => sizeBtn.click();
+      getBlob(f).then((b) => { pic.src = URL.createObjectURL(b); pic.onload = () => URL.revokeObjectURL(pic.src); }).catch(() => {});
     } else thumb = el('div', { className: 'thumb', textContent: f.kind === 'pdf' ? 'PDF' : 'Word' });
     // Phone e share kore Word ba Epson app e khola jay
     const probe = new File(['x'], 'a.pdf', { type: 'application/pdf' });
@@ -253,7 +294,7 @@ function drawDetail() {
       el('a', { href: u, download: f.name }).click();
       setTimeout(() => URL.revokeObjectURL(u), 60_000);
     });
-    return el('div', { className: 'file' }, thumb, el('div', { className: 'name', textContent: f.name }), el('div', { className: 'acts' }, p, pass, share, d));
+    return el('div', { className: 'file' }, thumb, el('div', { className: 'name', textContent: f.name }), el('div', { className: 'acts' }, p, sizeBtn, pass, share, d));
   });
   const want = `${o.copies} কপি, ${o.color === 'color' ? 'রঙিন' : 'সাদা-কালো'}, ${o.sides === 'double' ? 'দুই পিঠ' : 'এক পিঠ'}`;
   $('detail').replaceChildren(...[

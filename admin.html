@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>দোকান প্যানেল</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="login" class="login" hidden>
+  <div class="sheet">
+    <h1>দোকান প্যানেল</h1>
+    <label>ইমেইল <input type="text" inputmode="email" id="email" autocomplete="username" required></label>
+    <label>পাসওয়ার্ড <input type="password" id="pw" autocomplete="current-password" required></label>
+    <p id="loginErr" class="error" role="alert" hidden></p>
+    <button class="main">ঢুকুন</button>
+  </div>
+</form>
+<div id="app" hidden>
+<div class="bar">
+  <h1 id="shop">দোকান</h1>
+  <nav>
+    <button data-tab="orders" aria-current="true">অর্ডার</button>
+    <button data-tab="pass">পাসপোর্ট ছবি</button>
+    <button data-tab="qr">QR কোড</button>
+  </nav>
+  <button id="logout">বের হোন</button>
+</div>
+
+<main>
+<section id="tab-orders" class="orders">
+  <div class="list">
+    <div class="find"><input type="search" id="search" placeholder="কোড বা নাম দিয়ে খুঁজুন" aria-label="কোড বা নাম দিয়ে খুঁজুন"></div>
+    <div id="orderList"></div>
+    <div class="usage"><span class="muted" id="used"></span><button id="clean" class="danger" hidden></button></div>
+  </div>
+  <div class="detail" id="detail"></div>
+</section>
+
+<section id="tab-pass" class="pass" hidden>
+  <div class="sheet">
+    <label class="drop" id="passDrop">
+      <strong>ছবি বাছুন</strong>
+      <span class="muted">অথবা এখানে টেনে আনুন</span>
+      <input class="sr" type="file" id="passFile" accept=".jpg,.jpeg,.png,.webp">
+    </label>
+    <label>ছবির সাইজ
+      <select id="size">
+        <option value="40x50">পাসপোর্ট 40 × 50 mm</option>
+        <option value="35x45">পাসপোর্ট / ভিসা 35 × 45 mm</option>
+        <option value="45x55">পাসপোর্ট 45 × 55 mm</option>
+        <option value="20x25">স্ট্যাম্প 20 × 25 mm</option>
+        <option value="51x51">US ভিসা 2 × 2 inch</option>
+        <option value="custom">নিজের মাপ</option>
+      </select>
+    </label>
+    <div class="row" id="custom" hidden>
+      <label>চওড়া mm <input type="number" id="cw" min="10" max="198" value="40"></label>
+      <label>লম্বা mm <input type="number" id="ch" min="10" max="280" value="50"></label>
+    </div>
+    <div>
+      <label for="bgPick">ব্যাকগ্রাউন্ড</label>
+      <div class="swatches" id="swatches">
+        <button data-c="#ffffff" style="background:#ffffff" aria-label="সাদা" title="সাদা" aria-pressed="true"></button>
+        <button data-c="#6fb1e4" style="background:#6fb1e4" aria-label="হালকা নীল" title="হালকা নীল" aria-pressed="false"></button>
+        <button data-c="#1565c0" style="background:#1565c0" aria-label="নীল" title="নীল" aria-pressed="false"></button>
+        <button data-c="#c62828" style="background:#c62828" aria-label="লাল" title="লাল" aria-pressed="false"></button>
+        <input type="color" id="bgPick" value="#dddddd" title="অন্য রং">
+      </div>
+    </div>
+    <label>ছোট / বড় <input type="range" id="zoom" min="40" max="250" value="100"></label>
+    <label>আলো <input type="range" id="light" min="70" max="140" value="100"></label>
+    <div class="row">
+      <label>কত কপি <input type="number" id="passCopies" min="1" max="500" value="8"></label>
+      <label>কাগজ <select id="paper"><option value="A4">A4</option><option value="4R">4R (4×6)</option></select></label>
+    </div>
+    <button id="full">পুরো কাগজ ভরুন</button>
+    <label class="check"><input type="checkbox" id="border" checked> কাটার দাগ দিন</label>
+  </div>
+  <div class="stage">
+    <h3>ছবি</h3>
+    <p class="muted" id="passMsg">বাঁ পাশ থেকে ছবি বাছুন</p>
+    <canvas id="photo" width="472" height="591" aria-label="পাসপোর্ট ছবি"></canvas>
+    <p style="margin-top:10px"><button id="refit" disabled>আবার অটো বসান</button> <button id="saveJpg" disabled>JPG সেভ</button></p>
+  </div>
+  <div class="stage">
+    <h3>কাগজে যেমন আসবে</h3>
+    <p class="muted" id="sheetMsg"></p>
+    <canvas id="sheetCanvas"></canvas>
+    <p style="margin-top:10px"><button class="main" id="passPrint" disabled>প্রিন্ট করুন</button></p>
+  </div>
+</section>
+
+<section id="tab-qr" hidden>
+  <div class="qr">
+    <h2>এখানে স্ক্যান করে ফাইল পাঠান</h2>
+    <img id="qrImg" alt="কাস্টমার লিংকের QR কোড">
+    <p class="url" id="url"></p>
+    <button class="main noprint" style="margin-top:18px" id="printQr">এই পাতা প্রিন্ট করুন</button>
+  </div>
+</section>
+</main>
+</div>
+<div id="printArea"></div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="admin.js"></script>
+</body>
+</html>

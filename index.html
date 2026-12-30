@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>প্রিন্টের জন্য ফাইল পাঠান</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="cust">
+  <header>
+    <p id="shop" class="muted"></p>
+    <h1>প্রিন্টের জন্য ফাইল পাঠান</h1>
+  </header>
+
+  <form id="form" class="sheet">
+    <label class="drop" id="drop">
+      <strong>ফাইল বাছুন</strong>
+      <span class="muted">PDF, Word বা ছবি। একসাথে অনেকগুলো দেওয়া যায়।</span>
+      <input class="sr" type="file" id="files" multiple>
+    </label>
+    <ul class="picked" id="picked" hidden></ul>
+    <label>ফোল্ডারের নাম
+      <input type="text" id="folder" maxlength="60" required placeholder="যেমন: রহিম - NID কপি" autocomplete="off">
+    </label>
+    <div class="row">
+      <label>কত কপি <input type="number" id="copies" min="1" max="500" value="1" required></label>
+      <label>রং <select id="color"><option value="bw">সাদা-কালো</option><option value="color">রঙিন</option></select></label>
+      <label>পাতা <select id="sides"><option value="single">এক পিঠ</option><option value="double">দুই পিঠ</option></select></label>
+    </div>
+    <label>কিছু বলার থাকলে
+      <textarea id="note" rows="2" maxlength="500" placeholder="যেমন: ৮ কপি পাসপোর্ট ছবি লাগবে"></textarea>
+    </label>
+    <progress id="prog" max="100" value="0" hidden></progress>
+    <p id="err" class="error" role="alert" hidden></p>
+    <button class="main" id="send">পাঠান</button>
+  </form>
+
+  <section id="done" class="sheet ticket" hidden>
+    <h2>ফাইল পৌঁছে গেছে</h2>
+    <p>দোকানে এই কোডটা বলুন</p>
+    <div class="code" id="code"></div>
+    <p id="summary" class="muted"></p>
+    <button id="again">আরও ফাইল পাঠান</button>
+  </section>
+  <p id="last" class="muted" style="margin-top:16px" hidden></p>
+</main>
+<script type="module">
+import { SUPABASE_URL, SUPABASE_KEY, SHOP_NAME } from './config.js';
+const $ = (id) => document.getElementById(id);
+const shop = { maxFileMB: 25, maxFiles: 20, accept: ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.webp'] };
+let files = [];
+
+$('shop').textContent = SHOP_NAME;
+$('files').accept = shop.accept.join(',');
+let last = null;
+try { last = localStorage.getItem('lastCode'); } catch {}
+if (last) { $('last').textContent = `আপনার আগের কোড: ${last}`; $('last').hidden = false; }
+
+function error(msg) { $('err').textContent = msg || ''; $('err').hidden = !msg; }
+function draw() {
+  $('picked').hidden = !files.length;
+  $('picked').replaceChildren(...files.map((f, i) => {
+    const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button');
+    s.textContent = `${f.name} (${f.size < 1048576 ? Math.ceil(f.size / 1024) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB'})`;
+    b.type = 'button'; b.textContent = 'বাদ'; b.setAttribute('aria-label', `${f.name} বাদ দিন`);
+    b.onclick = () => { files.splice(i, 1); draw(); };
+    li.append(s, b);
+    return li;
+  }));
+}
+function add(list) {
+  error('');
+  for (const f of list) {
+    if (!shop.accept.some((e) => f.name.toLowerCase().endsWith(e))) error(`"${f.name}" নেওয়া যায় না। PDF, Word বা JPG/PNG দিন।`);
+    else if (f.size > shop.maxFileMB * 1048576) error(`"${f.name}" ${shop.maxFileMB} MB এর বেশি।`);
+    else if (files.length >= shop.maxFiles) error(`একবারে ${shop.maxFiles}টার বেশি ফাইল দেওয়া যায় না।`);
+    else files.push(f);
+  }
+  draw();
+}
+$('files').onchange = (e) => { add([...e.target.files]); e.target.value = ''; };
+for (const t of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(t, (e) => {
+  e.preventDefault();
+  $('drop').classList.toggle('over', t === 'dragover');
+  if (t === 'drop') add([...e.dataTransfer.files]);
+});
+
+const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
+const NET = 'নেট সমস্যা। আবার "পাঠান" চাপুন।';
+async function rpc(name, body) {
+  let r;
+  try { r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch { throw new Error(NET); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.code === 'P0001' ? j.message : 'পাঠানো গেল না। আবার চেষ্টা করুন।');
+  return j;
+}
+function putFile(path, file, onBytes) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `${SUPABASE_URL}/storage/v1/object/uploads/${path}`);
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+    x.setRequestHeader('Content-Type', MIME[path.split('.').pop()]);
+    x.setRequestHeader('x-upsert', 'false');
+    x.upload.onprogress = (p) => onBytes(p.loaded);
+    x.onerror = () => no(Object.assign(new Error(NET), { retry: true }));
+    // 409 = age bar e file ta pouchhe gechilo, shudhu uttor ashe nai
+    x.onload = () => (x.status < 300 || /Duplicate|already exists/i.test(x.responseText) ? ok()
+      : no(Object.assign(new Error(`"${file.name}" পাঠানো গেল না। আবার চেষ্টা করুন।`), { retry: x.status >= 500 })));
+    x.send(file);
+  });
+}
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  error('');
+  if (!files.length) return error('আগে ফাইল বাছুন।');
+  if (!SUPABASE_URL) return error('সাইট এখনো চালু হয়নি।');
+  const busy = (on) => { $('send').disabled = on; $('send').textContent = on ? 'পাঠানো হচ্ছে…' : 'পাঠান'; $('prog').hidden = !on; $('prog').value = 0; };
+  busy(true);
+  try {
+    const list = [...files], total = list.reduce((s, f) => s + f.size, 0);
+    const order = await rpc('create_order', { p_folder: $('folder').value, p_copies: +$('copies').value, p_color: $('color').value, p_sides: $('sides').value,
+      p_note: $('note').value, p_files: list.map((f) => ({ name: f.name, size: f.size })) });
+    let sent = 0;
+    for (const [i, f] of list.entries()) {
+      for (let tries = 1; ; tries++) {
+        try { await putFile(order.files[i].path, f, (b) => { $('prog').value = ((sent + b) / total) * 100; }); break; }
+        catch (err) { if (!err.retry || tries === 3) throw err; await new Promise((r) => setTimeout(r, 1500 * tries)); }
+      }
+      sent += f.size;
+    }
+    const code = await rpc('finish_order', { p_id: order.id });
+    const folder = $('folder').value.trim();
+    $('code').textContent = code;
+    $('summary').textContent = `ফোল্ডার: ${folder}, ফাইল: ${list.length}টা`;
+    try { localStorage.setItem('lastCode', `${code} (${folder})`); } catch {}
+    $('form').hidden = $('last').hidden = true;
+    $('done').hidden = false;
+    scrollTo(0, 0);
+  } catch (err) { error(err.message); } finally { busy(false); }
+};
+$('again').onclick = () => { files = []; draw(); $('form').reset(); $('form').hidden = false; $('done').hidden = true; };
+</script>
+</body>
+</html>
